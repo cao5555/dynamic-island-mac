@@ -1,0 +1,12 @@
+# Build output
+.build/
+dist/
+
+# macOS
+.DS_Store
+
+# SwiftPM / Xcode
+*.xcodeproj
+*.xcworkspace
+.swiftpm/
+Package.resolved

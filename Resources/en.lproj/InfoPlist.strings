@@ -1,0 +1,4 @@
+/* Localized bundle strings shown by Finder, the menu bar and permission prompts. */
+"CFBundleDisplayName" = "Dynamic Island";
+"NSBluetoothAlwaysUsageDescription" = "Read the battery level of connected Bluetooth devices (such as AirPods) and show it in the island.";
+"NSHumanReadableCopyright" = "Open source. Not an official Apple product.";
