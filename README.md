@@ -19,6 +19,7 @@ Runs on Apple Silicon and Intel Macs with macOS 14 or later.
 ## Features
 
 - **Now Playing** — artwork, title, artist and progress for whatever the system is playing, with previous / play / next controls that work with Music, Safari and most other players, plus an output volume slider.
+- **Players that stay off the record** — some apps never register a Now Playing session with macOS (Electron-based ones such as Soda Music). The island asks Core Audio which app is actually outputting sound and shows that app, icon and all, so those players no longer play unnoticed. One click brings the player back to the front.
 - **Timers** — quick one-click timers, a progress ring, pause and "+1 min". When a timer finishes the island expands, plays a sound and can post a notification.
 - **Stopwatch** — start, pause and lap.
 - **Live Activities** — any script or Shortcut can push an activity with a title, message, progress bar, SF Symbol and color; it can be updated or dismissed later.
@@ -86,6 +87,7 @@ swift build && ./.build/out/Products/Debug/DynamicIsland --preview /tmp/shots   
 **功能**
 
 - **正在播放**：封面、歌名、歌手、进度，上一首 / 播放 / 下一首，支持音乐、Safari 等大多数播放器，另有音量滑块。
+- **不上报曲目的播放器**：汽水音乐这类 Electron 应用不会向系统登记「正在播放」。灵动岛改为直接问 Core Audio 是哪个应用在出声，用它的图标显示出来，点一下即可切回应用，不再「各干各的」。
 - **计时器**：一键快捷计时、进度环、暂停、加 1 分钟；结束时自动展开、提示音、系统通知。
 - **秒表**：开始、暂停、计次。
 - **实时活动**：脚本或快捷指令可推送带标题、副标题、进度、图标、颜色的活动，可更新、可移除。

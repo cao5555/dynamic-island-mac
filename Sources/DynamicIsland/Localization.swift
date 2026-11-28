@@ -110,6 +110,9 @@ enum L10n {
         "media.unavailable.load": ("无法加载系统 MediaRemote 框架，媒体功能不可用。", "The system media framework could not be loaded. Media features are disabled."),
         "media.unavailable.api": ("当前系统的 MediaRemote 接口与预期不符，媒体功能不可用。", "The system media interface differs from what this app expects. Media features are disabled."),
         "media.unavailable.send": ("可以读取播放信息，但无法发送播放控制指令。", "Now Playing can be read, but playback control is not available."),
+        "media.external.compact": ("正在播放", "Playing"),
+        "media.external.detail": ("正在播放 · 未向系统上报曲目", "Playing · track info not reported"),
+        "media.external.open": ("打开应用", "Open app"),
 
         // Settings
         "settings.appearance": ("外观", "Appearance"),

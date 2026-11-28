@@ -117,8 +117,11 @@ struct ExpandedMetrics: Equatable {
     let hasStopwatch: Bool
     let customCount: Int
 
-    static func current(media: MediaRemoteService, timers: TimerService, activities: ActivityStore) -> ExpandedMetrics {
-        ExpandedMetrics(hasNowPlaying: media.info != nil,
+    static func current(media: MediaRemoteService, timers: TimerService, activities: ActivityStore,
+                        audioActivity: AudioActivityService) -> ExpandedMetrics {
+        // A player that the system knows about wins; otherwise an app that is only audible still
+        // fills the row.
+        ExpandedMetrics(hasNowPlaying: media.info != nil || audioActivity.activity != nil,
                         timerCount: timers.timers.count,
                         hasStopwatch: timers.stopwatch != nil,
                         customCount: activities.custom.count)
@@ -150,11 +153,14 @@ struct CompactItem: Identifiable {
     var isActive = false
     var isAlert = false
     var artwork: NSImage? = nil
+    /// Square icon of an app shown for players that report no artwork.
+    var appIcon: NSImage? = nil
 }
 
 enum CompactItems {
     static func build(settings: AppSettings, media: MediaRemoteService, timers: TimerService,
-                      activities: ActivityStore, bluetooth: BluetoothService) -> [CompactItem] {
+                      activities: ActivityStore, bluetooth: BluetoothService,
+                      audioActivity: AudioActivityService) -> [CompactItem] {
         var items: [CompactItem] = []
 
         if let c = bluetooth.lastConnected, let at = bluetooth.lastConnectedAt,
@@ -171,6 +177,12 @@ enum CompactItems {
                 id: "nowplaying", kind: .nowPlaying, style: .title, title: info.title,
                 subtitle: info.artist.isEmpty ? (media.appName ?? "") : info.artist,
                 symbol: "music.note", tint: .pink, isActive: media.isPlaying, artwork: media.artwork))
+        } else if let a = audioActivity.activity {
+            // The player keeps its track to itself, so the app is all that can be shown.
+            items.append(CompactItem(
+                id: "external", kind: .nowPlaying, style: .title, title: a.appName,
+                subtitle: L10n.t("media.external.compact"),
+                symbol: "music.note", tint: .pink, isActive: true, appIcon: a.icon))
         }
 
         let now = timers.now
@@ -223,7 +235,7 @@ final class IslandViewModel: ObservableObject {
         let publishers: [ObservableObjectPublisher] = [
             services.media.objectWillChange, services.timers.objectWillChange,
             services.activities.objectWillChange, services.bluetooth.objectWillChange,
-            services.settings.objectWillChange,
+            services.settings.objectWillChange, services.audioActivity.objectWillChange,
         ]
         for publisher in publishers {
             publisher.sink { [weak self] _ in
@@ -235,10 +247,12 @@ final class IslandViewModel: ObservableObject {
 
     private func refreshCompact() {
         let items = CompactItems.build(settings: settings, media: services.media, timers: services.timers,
-                                       activities: services.activities, bluetooth: services.bluetooth)
+                                       activities: services.activities, bluetooth: services.bluetooth,
+                                       audioActivity: services.audioActivity)
         let size = IslandGeometry.compactSize(count: min(items.count, 2), visibility: settings.visibility)
         let newMetrics = ExpandedMetrics.current(media: services.media, timers: services.timers,
-                                                activities: services.activities)
+                                                activities: services.activities,
+                                                audioActivity: services.audioActivity)
         let changed = size != compactSize || newMetrics != metrics
         compactSize = size
         metrics = newMetrics
@@ -597,6 +611,10 @@ enum IslandMenu {
             add(services.media.isPlaying ? L10n.t("menu.pause") : L10n.t("menu.play")) { services.media.send(.togglePlayPause) }
             add(L10n.t("menu.next")) { services.media.send(.nextTrack) }
             add(L10n.t("menu.previous")) { services.media.send(.previousTrack) }
+            line()
+        } else if let external = services.audioActivity.activity {
+            add("\(L10n.t("media.external.compact")) — \(external.appName)")
+            add("\(L10n.t("media.external.open"))") { services.audioActivity.openApp() }
             line()
         }
 

@@ -12,6 +12,7 @@ private struct IslandEnvironmentModifier: ViewModifier {
             .environmentObject(services.activities)
             .environmentObject(services.bluetooth)
             .environmentObject(services.audio)
+            .environmentObject(services.audioActivity)
     }
 }
 
@@ -31,14 +32,17 @@ struct IslandRootView: View {
     @EnvironmentObject private var timers: TimerService
     @EnvironmentObject private var activities: ActivityStore
     @EnvironmentObject private var bluetooth: BluetoothService
+    @EnvironmentObject private var audioActivity: AudioActivityService
 
     var body: some View {
         let items = Array(CompactItems.build(settings: settings, media: media, timers: timers,
-                                             activities: activities, bluetooth: bluetooth).prefix(2))
+                                             activities: activities, bluetooth: bluetooth,
+                                             audioActivity: audioActivity).prefix(2))
         let expanded = model.isExpanded
         let layout = geometry.expandedLayout(
             settings: settings,
-            metrics: ExpandedMetrics.current(media: media, timers: timers, activities: activities))
+            metrics: ExpandedMetrics.current(media: media, timers: timers, activities: activities,
+                                             audioActivity: audioActivity))
         let compact = IslandGeometry.compactSize(count: items.count, visibility: settings.visibility)
         let size = expanded ? layout.size : compact
         // Compact: a full capsule. Expanded: a rounded panel. The same shape type is used for
@@ -110,6 +114,9 @@ struct CompactView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        #if DEBUG
+        .background(LayoutSizeProbe(tag: "compact-\(items.count)"))
+        #endif
     }
 }
 
@@ -161,6 +168,10 @@ struct CompactIcon: View {
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(item.isAlert ? item.tint : .white)
                 }
+            } else if let icon = item.appIcon {
+                Image(nsImage: icon).resizable().scaledToFit()
+                    .frame(width: 22, height: 22)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             } else if let art = item.artwork {
                 Image(nsImage: art).resizable().scaledToFill()
                     .frame(width: 24, height: 24)
@@ -206,12 +217,14 @@ struct ShelfView: View {
     @EnvironmentObject private var media: MediaRemoteService
     @EnvironmentObject private var timers: TimerService
     @EnvironmentObject private var activities: ActivityStore
+    @EnvironmentObject private var audioActivity: AudioActivityService
 
     var body: some View {
         // Visible rows and panel height come from the same calculation so content is never clipped.
         let layout = geometry.expandedLayout(
             settings: settings,
-            metrics: ExpandedMetrics.current(media: media, timers: timers, activities: activities))
+            metrics: ExpandedMetrics.current(media: media, timers: timers, activities: activities,
+                                             audioActivity: audioActivity))
         let timerLimit = layout.timerCount
         let showStopwatch = layout.showStopwatch
         let customLimit = layout.customCount
@@ -219,6 +232,9 @@ struct ShelfView: View {
         VStack(alignment: .leading, spacing: 0) {
             if media.info != nil {
                 NowPlayingPanel()
+                ShelfDivider()
+            } else if audioActivity.activity != nil {
+                ExternalPlaybackPanel()
                 ShelfDivider()
             }
             if timerLimit > 0 || showStopwatch {
@@ -240,7 +256,8 @@ struct ShelfView: View {
                 }
                 ShelfDivider()
             }
-            if timerLimit == 0 && !showStopwatch && customLimit == 0 && media.info == nil {
+            if timerLimit == 0 && !showStopwatch && customLimit == 0
+                && media.info == nil && audioActivity.activity == nil {
                 Text(L10n.t("island.empty"))
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
@@ -256,6 +273,9 @@ struct ShelfView: View {
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .clipped()
+        #if DEBUG
+        .background(LayoutSizeProbe(tag: "shelf"))
+        #endif
     }
 }
 
@@ -311,6 +331,57 @@ struct NowPlayingPanel: View {
                     .frame(width: 36, height: 36)
                 IslandButton("forward.fill", size: 15, tint: .white.opacity(0.85)) { media.send(.nextTrack) }
             }
+        }
+        .frame(height: 56)
+    }
+}
+
+/// A player that is audible but publishes nothing to the system. Only the app can be shown: no
+/// title, artwork or progress exists, and the player accepts no remote commands, so the row offers
+/// a way back to the app instead of transport buttons.
+struct ExternalPlaybackPanel: View {
+    @EnvironmentObject private var audioActivity: AudioActivityService
+
+    var body: some View {
+        let activity = audioActivity.activity
+        HStack(spacing: 12) {
+            Button {
+                audioActivity.openApp()
+            } label: {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8).fill(.white.opacity(0.1))
+                    if let icon = activity?.icon {
+                        Image(nsImage: icon).resizable().scaledToFit()
+                            .frame(width: 36, height: 36)
+                    } else {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 18))
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+                }
+                .frame(width: 52, height: 52)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(activity?.appName ?? "")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    EqualizerView(tint: .white.opacity(0.9))
+                        .scaleEffect(0.8, anchor: .leading)
+                        .frame(width: 18, height: 14)
+                    Text(L10n.t("media.external.detail"))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                }
+                .frame(height: 14)
+            }
+            Spacer(minLength: 8)
+            IslandChip(L10n.t("media.external.open")) { audioActivity.openApp() }
         }
         .frame(height: 56)
     }

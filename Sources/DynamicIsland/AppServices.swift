@@ -13,6 +13,7 @@ final class AppServices: ObservableObject {
     let activities = ActivityStore()
     let bluetooth = BluetoothService()
     let audio = SystemAudioService()
+    let audioActivity = AudioActivityService()
 
     /// Asks every island to expand briefly (seconds).
     let peek = PassthroughSubject<TimeInterval, Never>()
@@ -32,6 +33,7 @@ final class AppServices: ObservableObject {
         timers.start()
         bluetooth.start()
         audio.start()
+        audioActivity.start()
     }
 
     // MARK: Timer finished

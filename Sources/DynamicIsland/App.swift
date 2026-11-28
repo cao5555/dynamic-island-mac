@@ -22,9 +22,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
-        if let i = CommandLine.arguments.firstIndex(of: "--probe"), i + 1 < CommandLine.arguments.count {
+        if let i = CommandLine.arguments.firstIndex(of: "--media-dump") {
             NSApp.setActivationPolicy(.accessory)
-            ProbeRenderer.run(services: services, outPath: CommandLine.arguments[i + 1])
+            let seconds = (i + 1 < CommandLine.arguments.count ? Double(CommandLine.arguments[i + 1]) : nil) ?? 30
+            let out = (i + 2 < CommandLine.arguments.count) ? CommandLine.arguments[i + 2] : "/tmp/media-dump.log"
+            MediaDump.run(seconds: seconds, outPath: out)
             exit(0)
         }
         if let i = CommandLine.arguments.firstIndex(of: "--preview"), i + 1 < CommandLine.arguments.count {
@@ -43,6 +45,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller?.rebuild()
 
         services.openSettingsHandler = { [weak self] in self?.openSettings() }
+
+        #if DEBUG
+        // Expands the island shortly after launch so the panel layout can be measured live.
+        if CommandLine.arguments.contains("--expand") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.services.peek.send(8) }
+        }
+        #endif
 
         NSAppleEventManager.shared().setEventHandler(
             self,

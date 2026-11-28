@@ -29,6 +29,7 @@ enum PreviewRenderer {
         services.timers.dismissStopwatch()
         services.activities.dismissAll()
         services.media.injectForPreview(info: nil, isPlaying: false, appName: nil)
+        services.audioActivity.injectForPreview(nil)
     }
 
     private static func renderStates(services: AppServices, dir: URL, prefix: String) {
@@ -63,6 +64,19 @@ enum PreviewRenderer {
             isPlaying: true, appName: zh ? "音乐" : "Music")
         shot("02-compact-nowplaying")
         zoom("z1-compact-nowplaying")
+
+        // A player that hides its track from the system: only the app itself can be shown.
+        services.media.injectForPreview(info: nil, isPlaying: false, appName: nil)
+        services.audioActivity.injectForPreview(sampleExternal(zh: zh))
+        settle()
+        shot("02b-compact-external")
+        zoom("z1b-compact-external")
+        model.expand()
+        settle()
+        shot("02c-expanded-external")
+        model.collapse()
+        services.audioActivity.injectForPreview(nil)
+        settle()
 
         let song = NowPlayingInfo(title: "Blinding Lights", artist: "The Weeknd", album: "After Hours",
                                   duration: 202, elapsedTime: 83, playbackRate: 1, identifier: "p")
@@ -110,6 +124,23 @@ enum PreviewRenderer {
         model.expand()
         shot("08-expanded-narrow")
         services.settings.expandedWidth = 640
+    }
+
+    /// Lets the published changes reach the view model before the next snapshot is taken.
+    private static func settle() {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+    }
+
+    /// Sample for the "player that reports nothing" state, using the real app icon when installed.
+    private static func sampleExternal(zh: Bool) -> AudioActivity {
+        let bundleID = "com.soda.music"
+        var icon: NSImage?
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            icon = NSWorkspace.shared.icon(forFile: url.path)
+        }
+        return AudioActivity(pid: 0, bundleID: bundleID,
+                             appName: zh ? "汽水音乐" : "Soda Music",
+                             appPID: 0, icon: icon)
     }
 
     /// AppKit-backed controls (toggles, pop-ups) do not render through ImageRenderer, so the
