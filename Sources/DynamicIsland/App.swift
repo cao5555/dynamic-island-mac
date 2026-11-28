@@ -22,6 +22,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
+        if let i = CommandLine.arguments.firstIndex(of: "--probe"), i + 1 < CommandLine.arguments.count {
+            NSApp.setActivationPolicy(.accessory)
+            ProbeRenderer.run(services: services, outPath: CommandLine.arguments[i + 1])
+            exit(0)
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--preview"), i + 1 < CommandLine.arguments.count {
             NSApp.setActivationPolicy(.accessory)
             PreviewRenderer.run(services: services, outPath: CommandLine.arguments[i + 1])

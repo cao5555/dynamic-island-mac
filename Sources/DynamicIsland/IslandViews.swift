@@ -39,27 +39,30 @@ struct IslandRootView: View {
         let layout = geometry.expandedLayout(
             settings: settings,
             metrics: ExpandedMetrics.current(media: media, timers: timers, activities: activities))
-        let size = expanded
-            ? layout.size
-            : IslandGeometry.compactSize(count: items.count, visibility: settings.visibility)
+        let compact = IslandGeometry.compactSize(count: items.count, visibility: settings.visibility)
+        let size = expanded ? layout.size : compact
         // Compact: a full capsule. Expanded: a rounded panel. The same shape type is used for
         // both states so the corner radius animates smoothly between them.
         let radius: CGFloat = expanded ? IslandGeometry.expandedCornerRadius : size.height / 2
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
 
-        ZStack(alignment: .top) {
-            CompactView(items: items)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .opacity(expanded ? 0 : 1)
-            ShelfView(model: model, geometry: geometry)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .opacity(expanded ? 1 : 0)
+        // Only the active state is built, and each state is laid out at its own fixed size.
+        // Keeping both states in one stack made the hidden panel push the shared width up to the
+        // panel's minimum content width, which laid the compact content out wider than the pill
+        // and clipped its icon and text at the capsule edges.
+        ZStack {
+            if expanded {
+                ShelfView(model: model, geometry: geometry)
+                    .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
+                    .transition(.opacity)
+            } else {
+                CompactView(items: items)
+                    .frame(width: compact.width, height: compact.height)
+                    .transition(.opacity)
+            }
         }
-        .allowsHitTesting(expanded)
         .frame(width: size.width, height: size.height)
-        .clipped()
         .clipShape(shape)
-        .frame(width: size.width, height: size.height)
         .background(shape.fill(.black))
         .overlay(shape.stroke(.white.opacity(expanded ? 0.14 : 0.08), lineWidth: 0.5))
         .shadow(color: .black.opacity(expanded ? 0.45 : 0.28), radius: expanded ? 22 : 10, y: expanded ? 10 : 4)
